@@ -5,6 +5,7 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/jpeg"
 	"image/png"
 	"math/rand/v2"
@@ -88,6 +89,34 @@ func TestSaveCopy(t *testing.T) {
 			}
 			if !bytes.Equal(original.Bytes(), read(t, path)) || !bytes.Equal(first, read(t, filepath.Join(dir, "개인 사진_pixelated"+ext))) {
 				t.Fatal("previous file overwritten")
+			}
+		})
+	}
+}
+
+func TestSaveOmitsHiddenPixelsAndHistory(t *testing.T) {
+	for _, format := range []string{"png", "jpeg"} {
+		t.Run(format, func(t *testing.T) {
+			src := Source{Path: filepath.Join(t.TempDir(), "sample."+format), Size: 64000, Format: format}
+			area := image.Rect(28, 12, 132, 78)
+			save := func(extraEdit bool) []byte {
+				img := noise(format == "png")
+				if extraEdit {
+					draw.Draw(img, area, image.Black, image.Point{}, draw.Src)
+				}
+				e := editor.New(img)
+				if extraEdit {
+					e.Apply(area.Inset(8))
+				}
+				e.Apply(area)
+				result, err := src.Save(e.Image())
+				if err != nil {
+					t.Fatal(err)
+				}
+				return read(t, result.Path)
+			}
+			if !bytes.Equal(save(false), save(true)) {
+				t.Fatal("hidden pixels or prior edits changed the saved copy")
 			}
 		})
 	}

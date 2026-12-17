@@ -23,7 +23,8 @@ jobs:
           ditto -c -k --keepParent dist/PixelGuard.app dist/PixelGuard-macOS.zip
       - name: Build Windows app
         if: runner.os == 'Windows'
-        run: go build -trimpath -ldflags="-H=windowsgui -s -w" -o dist/pixelguard.exe .
+        shell: bash
+        run: sh scripts/build-windows.sh
       - uses: actions/upload-artifact@v4
         with:
           name: PixelGuard-${{ runner.os }}-${{ runner.arch }}

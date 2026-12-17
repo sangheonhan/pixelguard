@@ -57,14 +57,15 @@ macos: ## macOS 앱 번들에 임시 서명하고 터미널용 실행 파일을 
 ifneq ($(OS),Windows_NT)
 windows: export GOARCH := amd64
 windows: export CC := x86_64-w64-mingw32-gcc
+windows: export WINDRES := x86_64-w64-mingw32-windres
 endif
 windows: ## Windows GUI 실행 파일 dist/pixelguard.exe를 빌드합니다.
 ifneq ($(OS),Windows_NT)
 	@command -v "$(firstword $(CC))" >/dev/null || \
 		{ echo "Windows 교차 빌드에는 MinGW-w64가 필요합니다. $(firstword $(CC))를 PATH에서 찾을 수 없습니다." >&2; exit 1; }
 endif
-	CGO_ENABLED=1 GOOS=windows go build -trimpath -ldflags="-H=windowsgui -s -w" -o dist/pixelguard.exe .
+	sh scripts/build-windows.sh
 
 clean: ## dist/에서 PixelGuard 빌드 결과물만 삭제합니다.
-	rm -f dist/pixelguard dist/pixelguard.exe dist/PixelGuard-macOS.zip
-	rm -rf dist/PixelGuard.app
+	rm -f dist/pixelguard dist/pixelguard.exe dist/PixelGuard-macOS.zip dist/PixelGuard.o
+	rm -rf dist/PixelGuard.app dist/PixelGuard.iconset

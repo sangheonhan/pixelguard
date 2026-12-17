@@ -2,6 +2,8 @@ package ui
 
 import (
 	"image"
+	"image/color"
+	"image/draw"
 	"image/png"
 	"math/rand/v2"
 	"os"
@@ -43,8 +45,15 @@ func TestWindowWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, 256, 256))
-	for i := range img.Pix {
-		img.Pix[i] = uint8(rand.Uint32())
+	selection := image.Rect(32, 32, 192, 208)
+	sky := color.NRGBA{R: 90, G: 170, B: 230, A: 255}
+	draw.Draw(img, img.Bounds(), image.NewUniform(sky), image.Point{}, draw.Src)
+	for y := selection.Min.Y; y < selection.Max.Y; y++ {
+		start := img.PixOffset(selection.Min.X, y)
+		randBytes := img.Pix[start : start+selection.Dx()*4]
+		for i := range randBytes {
+			randBytes[i] = uint8(rand.Uint32())
+		}
 	}
 	if err = png.Encode(f, img); err != nil {
 		t.Fatal(err)
@@ -67,7 +76,7 @@ func TestWindowWorkflow(t *testing.T) {
 	dragTo(image.Pt(32, 32), image.Pt(128, 128))
 	w.win.Resize(fyne.NewSize(720, 500))
 	dragTo(image.Pt(128, 128), image.Pt(192, 208))
-	if w.board.selection != image.Rect(32, 32, 192, 208) || w.apply.Disabled() {
+	if w.board.selection != selection || w.apply.Disabled() {
 		t.Fatalf("resize %v", w.board.selection)
 	}
 	key(fyne.KeyP)
@@ -89,9 +98,9 @@ func TestWindowWorkflow(t *testing.T) {
 	for y := range 256 {
 		for x := range 256 {
 			c := out.NRGBAAt(x, y)
-			if image.Pt(x, y).In(image.Rect(32, 32, 192, 208)) {
-				if c.R != c.G || c.R != c.B || c.A != 255 {
-					t.Fatalf("unmasked %d,%d", x, y)
+			if image.Pt(x, y).In(selection) {
+				if c != w.edit.Image().NRGBAAt(x, y) || c.A != 255 || c.B < sky.B-5 || c.R > sky.R+5 {
+					t.Fatalf("unexpected mosaic color at %d,%d: %v", x, y, c)
 				}
 			} else if c != img.NRGBAAt(x, y) {
 				t.Fatalf("changed outside at %d,%d", x, y)

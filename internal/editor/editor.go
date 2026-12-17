@@ -4,19 +4,12 @@ package editor
 
 import (
 	"image"
-	"image/color"
 	"image/draw"
-	"math/rand/v2"
 )
-
-type mask struct {
-	rect image.Rectangle
-	seed uint64
-}
 
 type Editor struct {
 	original, current *image.NRGBA
-	history           []mask
+	history           []image.Rectangle
 }
 
 func New(src *image.NRGBA) *Editor {
@@ -35,9 +28,8 @@ func (e *Editor) Apply(rect image.Rectangle) {
 		e.current = image.NewNRGBA(e.original.Bounds())
 		draw.Draw(e.current, e.current.Bounds(), e.original, e.original.Bounds().Min, draw.Src)
 	}
-	m := mask{rect, rand.Uint64()}
-	m.paint(e.current)
-	e.history = append(e.history, m)
+	e.history = append(e.history, rect)
+	e.repaint(rect)
 }
 
 func (e *Editor) Undo() {
@@ -50,23 +42,19 @@ func (e *Editor) Undo() {
 		e.current = e.original
 		return
 	}
-	// Replaying the same seeds restores overlaps without storing a bitmap per edit.
-	draw.Draw(e.current, last.rect, e.original, last.rect.Min, draw.Src)
-	for _, m := range e.history {
-		m.paint(e.current)
-	}
+	draw.Draw(e.current, last, e.original, last.Min, draw.Src)
+	e.repaint(last)
 }
 
-func (m mask) paint(dst *image.NRGBA) {
-	// Never sample pixels, even for the partially covered blocks at the edges.
-	r := m.rect
-	size := max(4, (max(r.Dx(), r.Dy())+19)/20)
-	rng := rand.New(rand.NewPCG(m.seed, 0))
-	for y := r.Min.Y; y < r.Max.Y; y += size {
-		for x := r.Min.X; x < r.Max.X; x += size {
-			shade := uint8(48 + 20*rng.IntN(8))
-			block := image.Rect(x, y, x+size, y+size).Intersect(r)
-			draw.Draw(dst, block, image.NewUniform(color.NRGBA{shade, shade, shade, 255}), image.Point{}, draw.Src)
+func (e *Editor) repaint(changed image.Rectangle) {
+	// A new mask can cover a previous mask's samples. Recompute affected
+	// borders, then repaint any later layers they overlap, in history order.
+	dirty := changed
+	for _, r := range e.history {
+		size := max(4, (max(r.Dx(), r.Dy())+19)/20)
+		if r.Inset(-size).Overlaps(changed) || r.Overlaps(dirty) {
+			e.paint(r, size)
+			dirty = dirty.Union(r)
 		}
 	}
 }
