@@ -2,9 +2,19 @@
 
 macOS와 Windows에서 JPEG, PNG 사진의 민감한 부분을 가리는 Go 데스크톱 앱입니다. 이미지 처리와 저장은 로컬에서 이루어집니다.
 
+## Windows 설치와 제거
+
+1. Windows x64에서 `PixelGuard-Setup-x64.exe`를 실행합니다. 현재 사용자 계정의 `%LOCALAPPDATA%\Programs\PixelGuard`에 설치되며 관리자 권한은 필요하지 않습니다.
+2. 설치 완료 화면에서 앱을 바로 실행하거나 바탕 화면에 바로가기를 만들 수 있습니다. 이후에는 시작 메뉴에서 **PixelGuard**를 실행합니다.
+3. 업데이트할 때는 편집한 사진을 저장하고 앱을 닫은 뒤 새 설치 파일을 실행합니다.
+
+제거하려면 앱을 닫고 **설정 → 앱 → 설치된 앱 → PixelGuard → 제거**를 선택합니다. 설치한 프로그램과 바로가기만 제거하며 원본 사진과 저장한 사본은 유지합니다.
+
+설치 없이 사용하려면 `pixelguard.exe`만 실행하세요. 현재 Windows 배포 파일에는 코드 서명이 없습니다.
+
 ## 실행
 
-macOS에서는 `dist/PixelGuard.app`, Windows에서는 `dist/pixelguard.exe`를 더블 클릭하고 파일 선택창에서 사진을 엽니다. 열린 창에 이미지 파일 하나를 끌어 놓아도 됩니다.
+macOS에서는 `dist/PixelGuard.app`을 더블 클릭합니다. 두 운영체제 모두 앱을 실행한 뒤 파일 선택창에서 사진을 열거나 열린 창에 이미지 파일 하나를 끌어 놓을 수 있습니다.
 
 터미널에서 실행할 때는 이미지 경로를 첫 번째 인자로 전달합니다. 경로를 생략하면 파일 선택창이 열립니다.
 
@@ -57,12 +67,20 @@ make deps                    # 모듈 다운로드 및 검증
 make check                   # 서식 검사, 정적 분석, 테스트
 make run IMAGE="사진 1.png"  # IMAGE를 생략하면 파일 선택창 열기
 make build                   # 현재 운영체제용 앱 빌드
-make package                 # dist/PixelGuard-macOS.zip 또는 dist/pixelguard.exe 생성
+make package                 # macOS용 ZIP 또는 Windows용 설치 파일과 무설치 EXE 생성
+make windows                 # dist/pixelguard.exe 생성
+make windows-installer       # dist/pixelguard.exe와 dist/PixelGuard-Setup-x64.exe 생성
 ```
 
 macOS에서 `make build`는 임시 서명한 앱과 터미널용 실행 파일을 함께 만듭니다. macOS에서 Windows x64용 실행 파일을 만들려면 MinGW-w64의 `x86_64-w64-mingw32-gcc`와 `x86_64-w64-mingw32-windres`를 PATH에 등록하고 `make windows`를 실행하세요.
 
-앱 실행 시 표시할 아이콘은 `assets/PixelGuard.png`에 있습니다. macOS 빌드는 이 PNG로 여러 해상도의 ICNS를 만들어 앱 번들에 넣습니다. Windows 빌드는 `assets/PixelGuard.ico`를 실행 파일에 포함하므로 아이콘을 교체할 때는 두 파일을 함께 갱신하세요.
+### Windows 설치 프로그램 빌드
+
+설치 파일을 만들 때는 NSIS 3의 `makensis`가 추가로 필요합니다. Windows에서는 [NSIS](https://nsis.sourceforge.io/Download)를 설치하고 `makensis.exe`가 있는 폴더(일반적으로 `C:\Program Files (x86)\NSIS`)를 PATH에 추가하세요. macOS에서는 `brew install makensis`로 설치합니다.
+
+두 운영체제 모두 `make windows-installer`를 실행하면 Windows x64 앱을 빌드한 뒤 설치 파일로 묶습니다. Windows에서는 `make package`도 같은 작업을 수행합니다. 기본 버전은 `1.0.0`입니다. 예를 들어 `make windows-installer VERSION=1.2.3`으로 설치 파일과 Windows 설치 앱 목록에 표시할 버전을 지정합니다.
+
+앱 실행 시 표시할 아이콘은 `assets/PixelGuard.png`에 있습니다. macOS 빌드는 이 PNG로 여러 해상도의 ICNS를 만들어 앱 번들에 넣습니다. Windows 빌드는 `assets/PixelGuard.ico`를 앱과 설치·제거 프로그램에 포함하므로 아이콘을 교체할 때는 두 파일을 함께 갱신하세요.
 
 ### Go 명령으로 직접 빌드
 
@@ -88,4 +106,4 @@ windres -i assets/PixelGuard.rc -O coff -o dist/PixelGuard.o
 go build -trimpath -ldflags="-H=windowsgui -s -w -linkmode=external -extldflags=dist/PixelGuard.o" -o dist/pixelguard.exe .
 ```
 
-GitHub Actions 워크플로는 이 디렉터리가 저장소 루트인 경우 macOS와 Windows에서 테스트와 빌드를 수행하고 결과물을 아티팩트로 보관합니다.
+GitHub Actions는 macOS와 Windows에서 테스트와 빌드를 수행합니다. Windows에서는 자동 설치, 재설치, 제거와 사용자 파일 보존을 검증한 뒤 설치 파일과 무설치 실행 파일을 함께 아티팩트로 보관합니다.

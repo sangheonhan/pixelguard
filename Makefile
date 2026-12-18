@@ -1,11 +1,11 @@
 SHELL := sh
 .DEFAULT_GOAL := help
 
-.PHONY: help deps run fmt fmt-check vet test check build macos windows package clean
+.PHONY: help deps run fmt fmt-check vet test check build macos windows windows-installer package clean
 
 help: ## 사용 가능한 명령을 표시합니다.
 	@echo "PixelGuard  |  make <target>"
-	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  %-12s %s\n", $$1, $$2 }' Makefile
+	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  %-18s %s\n", $$1, $$2 }' Makefile
 
 deps: ## Go 모듈을 다운로드하고 무결성을 확인합니다.
 	go mod download
@@ -33,10 +33,11 @@ test: ## 전체 패키지를 테스트합니다.
 check: fmt-check vet test ## 서식, 정적 분석, 테스트를 모두 실행합니다.
 
 build: ## 현재 운영체제용 앱을 dist/에 빌드합니다.
-package: ## macOS에서는 ZIP, Windows에서는 EXE를 만듭니다.
+package: ## macOS에서는 ZIP, Windows에서는 설치 프로그램과 무설치 EXE를 만듭니다.
 
 ifeq ($(OS),Windows_NT)
-build package: windows
+build: windows
+package: windows-installer
 else ifeq ($(shell uname -s),Darwin)
 build: macos
 # unzip이 앱 번들 안에 서명에 없는 ._* 파일을 만들지 않도록 합니다.
@@ -66,6 +67,13 @@ ifneq ($(OS),Windows_NT)
 endif
 	sh scripts/build-windows.sh
 
+windows-installer: export GOARCH := amd64
+windows-installer: export VERSION ?= 1.0.0
+windows-installer: windows ## Windows x64 설치 프로그램 dist/PixelGuard-Setup-x64.exe를 만듭니다.
+	@command -v makensis >/dev/null || \
+		{ echo "Windows 설치 프로그램을 만들려면 NSIS 3의 makensis를 PATH에 등록하세요." >&2; exit 1; }
+	makensis -WX "-DVERSION=$$VERSION" scripts/windows-installer.nsi
+
 clean: ## dist/에서 PixelGuard 빌드 결과물만 삭제합니다.
-	rm -f dist/pixelguard dist/pixelguard.exe dist/PixelGuard-macOS.zip dist/PixelGuard.o
+	rm -f dist/pixelguard dist/pixelguard.exe dist/PixelGuard-Setup-x64.exe dist/PixelGuard-macOS.zip dist/PixelGuard.o
 	rm -rf dist/PixelGuard.app dist/PixelGuard.iconset

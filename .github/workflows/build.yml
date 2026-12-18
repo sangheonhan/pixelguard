@@ -21,10 +21,19 @@ jobs:
         run: |
           sh scripts/build-macos.sh
           ditto -c -k --keepParent dist/PixelGuard.app dist/PixelGuard-macOS.zip
-      - name: Build Windows app
+      - name: Install Windows packaging tools
+        if: runner.os == 'Windows'
+        run: |
+          choco install make nsis -y --no-progress
+          "${env:ProgramFiles(x86)}\NSIS" >> $env:GITHUB_PATH
+      - name: Build Windows app and installer
         if: runner.os == 'Windows'
         shell: bash
-        run: sh scripts/build-windows.sh
+        run: make package
+      - name: Test Windows installation, reinstall and removal
+        if: runner.os == 'Windows'
+        timeout-minutes: 3
+        run: ./scripts/test-windows-installer.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: PixelGuard-${{ runner.os }}-${{ runner.arch }}
